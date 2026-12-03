@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>4面将棋</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#f4eee0; --panel:#fffdf6; --ink:#2b2118; --ink-soft:#5d4f3c;
+        --line:#d8cbae; --accent:#c2401f; --accent-ink:#fff8ec;
+        --wood-hi:#f0c67e; --wood-lo:#dfa855; --frame:#6b4a26; --grid:rgba(96,64,22,.55);
+        --piece-hi:#faebbc; --piece-lo:#e9c47c; --prom:#b03a1e;
+        --sel:rgba(255,232,140,.6); --last:rgba(255,150,50,.32); --check:rgba(216,44,28,.42);
+        color-scheme:light dark;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#171310; --panel:#241d15; --ink:#f0e7d2; --ink-soft:#c4b28f;
+          --line:#4a3b26; --accent:#d95f36; --accent-ink:#fff6e8;
+        }
+      }
+      *{box-sizing:border-box;}
+      html{-webkit-text-size-adjust:100%;}
+      body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;line-height:1.65;}
+      button,select{min-height:36px;font:inherit;}
+      button{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 14px;font-weight:700;}
+      button:hover:not(:disabled){border-color:var(--ink-soft);}
+      button:disabled{opacity:.45;cursor:default;}
+      button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+      select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:4px 8px;}
+      [hidden]{display:none !important;}
+      .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 48px;}
+      h1,h2,h3{font-family:"Shippori Mincho B1",serif;}
+      .hero h1{font-size:clamp(2rem,6vw,3rem);margin:0 0 6px;letter-spacing:.08em;}
+      .hero .lead{margin:0;max-width:44em;color:var(--ink-soft);}
+      .hero .lead strong{color:var(--accent);}
+      .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+      /* ---------- 設定 ---------- */
+      .setup{margin:18px 0;}
+      .setup h2{margin:0 0 10px;font-size:1.15rem;}
+      .seat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+      .seat{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;}
+      .seat .dot{width:14px;height:14px;border-radius:50%;flex:none;}
+      .seat label{font-weight:900;}
+      .seat select{margin-left:auto;}
+      .setup .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;}
+      .setup .note{margin:10px 0 0;font-size:.85rem;color:var(--ink-soft);}
+      /* ---------- ドラフト ---------- */
+      .draftbar{margin:0 0 14px;}
+      .draftbar h2{margin:0;font-size:1.15rem;}
+      .db-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+      .db-prog{font-weight:900;color:var(--accent);}
+      .draftbar .note{margin:10px 0 0;font-size:.85rem;color:var(--ink-soft);}
+      .pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+      .poolchip{display:inline-flex;flex-direction:column;align-items:center;gap:0;min-width:58px;padding:6px 8px 4px;border-radius:10px;
+        background:linear-gradient(165deg,var(--piece-hi),var(--piece-lo));border:1px solid #b98d45;color:#33240f;}
+      .poolchip .pk{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.5rem;line-height:1.15;}
+      .poolchip .pc2{font-size:.72rem;font-weight:900;font-family:"Zen Kaku Gothic New",sans-serif;}
+      .poolchip.sel{outline:3px solid var(--accent);outline-offset:1px;}
+      .poolchip:disabled{opacity:.35;cursor:default;}
+      .db-armies{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:.88rem;font-weight:700;}
+      .db-armies .a-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;}
+      /* ---------- 対局レイアウト ---------- */
+      .layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:14px;align-items:start;}
+      .table{display:grid;gap:10px;grid-template-columns:158px minmax(0,1fr) 158px;
+        grid-template-areas:"n n n" "w b e" "s s s";align-items:stretch;}
+      .area-n{grid-area:n;} .area-s{grid-area:s;} .area-w{grid-area:w;} .area-e{grid-area:e;}
+      .board-wrap{grid-area:b;position:relative;}
+      /* ---------- 盤 ---------- */
+      .board{container-type:inline-size;display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1/1;width:100%;
+        background:linear-gradient(135deg,var(--wood-hi),var(--wood-lo));border:10px solid var(--frame);border-radius:6px;
+        box-shadow:0 10px 28px rgba(40,24,4,.35);}
+      .cell{position:relative;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);cursor:pointer;}
+      .cell:nth-child(9n){border-right:none;}
+      .cell:nth-last-child(-n+9){border-bottom:none;}
+      .cell.star::before{content:"";position:absolute;right:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:rgba(96,64,22,.65);z-index:1;}
+      .cell.sel{background:var(--sel);}
+      .cell.blocked{background:rgba(43,33,24,.32);}
+      .cell.hl0{background:rgba(255,166,0,.62);box-shadow:inset 0 0 0 3px rgba(230,110,0,.85),inset 0 0 16px rgba(255,190,0,.85);animation:hlpulse .9s ease-in-out infinite alternate;}
+      .cell.hl1{background:rgba(255,166,0,.42);}
+      .cell.hl2{background:rgba(255,166,0,.25);}
+      .cell.hlf{background:rgba(255,166,0,.15);}
+      @keyframes hlpulse{from{box-shadow:inset 0 0 0 2px rgba(230,110,0,.55),inset 0 0 8px rgba(255,190,0,.5);}to{box-shadow:inset 0 0 0 3px rgba(230,110,0,.95),inset 0 0 18px rgba(255,190,0,.95);}}
+      .mvtag{position:absolute;left:2px;top:2px;z-index:4;font-size:9px;font-size:2.3cqw;font-weight:900;color:#fff;border-radius:4px;padding:0 3px;line-height:1.55;pointer-events:none;}
+      .mv-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;font-size:.8rem;font-weight:700;color:var(--ink-soft);}
+      .mv-legend .lg-hl{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(230,110,0,.7);}
+      .mv-legend .lg0{background:rgba(255,166,0,.62);}
+      .mv-legend .lg1{background:rgba(255,166,0,.42);}
+      .mv-legend .lg2{background:rgba(255,166,0,.25);}
+      .mv-legend .lg-note{flex-basis:100%;font-weight:500;}
+      .cell.zonepick{background:rgba(255,238,150,.55);}
+      .cell.check{background:var(--check);animation:pulse 1s ease-in-out infinite alternate;}
+      @keyframes pulse{from{background:rgba(216,44,28,.25);}to{background:var(--check);}}
+      .cell.target::after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(28,110,52,.5);z-index:2;pointer-events:none;}
+      .cell.target.cap::after{inset:6%;border-radius:8px;background:transparent;border:3px solid rgba(190,40,20,.6);}
+      .cell.target.drop::after{inset:22%;background:rgba(28,110,52,.6);}
+      .piece{position:absolute;inset:6% 9%;display:flex;align-items:center;justify-content:center;
+        background:linear-gradient(165deg,var(--piece-hi),var(--piece-lo) 75%);
+        clip-path:polygon(50% 0%,100% 24%,86% 100%,14% 100%,0% 24%);
+        filter:drop-shadow(0 1px 1px rgba(43,26,4,.45));pointer-events:none;z-index:3;}
+      .piece .k{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:24px;font-size:6.1cqw;color:#33240f;line-height:1;}
+      .piece.prom .k{color:var(--prom);}
+      .piece.kingp{background:linear-gradient(165deg,#fbeec0,#eec95e 80%);}
+      .piece .kbadge{position:absolute;top:9%;right:16%;font-size:10px;font-size:2.5cqw;font-weight:900;color:#fff;background:var(--prom);
+        border-radius:4px;padding:0 2px;line-height:1.3;font-family:"Zen Kaku Gothic New",sans-serif;}
+      .piece .pmark{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:16%;height:5.5%;border-radius:3px;}
+      /* ---------- パネル ---------- */
+      .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:64px;}
+      .panel.turn{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc) inset;}
+      .panel.dead{opacity:.42;}
+      .p-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+      .p-head .dot{width:13px;height:13px;border-radius:50%;flex:none;}
+      .p-head .pname{font-weight:900;font-size:1.02rem;}
+      .p-head .king{font-size:.8rem;color:var(--ink-soft);}
+      .badge{font-size:.72rem;font-weight:900;border-radius:99px;padding:1px 8px;background:var(--ink);color:var(--bg);}
+      .badge.checkb{background:var(--prom);color:#fff;}
+      .badge.seatb{background:transparent;border:1px solid var(--line);color:var(--ink-soft);}
+      .hand{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}
+      .hand .none{font-size:.8rem;color:var(--ink-soft);}
+      .chip{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:3px 10px;border-radius:8px;
+        background:linear-gradient(165deg,var(--piece-hi),var(--piece-lo));border:1px solid #b98d45;color:#33240f;
+        font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.05rem;}
+      .chip .cnt{font-family:"Zen Kaku Gothic New",sans-serif;font-size:.78rem;font-weight:900;}
+      .chip.sel{outline:3px solid var(--accent);outline-offset:1px;}
+      .chip:disabled{cursor:default;}
+      .chip.static{cursor:default;}
+      /* ---------- サイド ---------- */
+      .side h3{margin:14px 0 6px;font-size:1rem;}
+      .status{font-size:1.12rem;font-weight:900;min-height:1.6em;}
+      .status .sub{display:block;font-size:.82rem;font-weight:500;color:var(--ink-soft);}
+      .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+      .kifu{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font-size:.86rem;}
+      .kifu li{padding:3px 2px;border-bottom:1px dashed var(--line);}
+      .kifu .empty{color:var(--ink-soft);border:none;}
+      /* ---------- オーバーレイ ---------- */
+      .promo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:var(--panel);
+        border:1px solid var(--line);border-radius:12px;padding:14px 18px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35);}
+      .promo p{margin:0 0 10px;font-weight:900;}
+      .promo .row{display:flex;gap:8px;justify-content:center;}
+      .overlay{position:absolute;inset:0;z-index:7;background:rgba(24,16,4,.62);display:flex;flex-direction:column;
+        align-items:center;justify-content:center;gap:14px;border-radius:6px;text-align:center;padding:16px;}
+      .overlay .win{font-family:"Shippori Mincho B1",serif;font-size:clamp(1.6rem,6cqw,2.4rem);font-weight:800;color:#ffe9b0;letter-spacing:.06em;}
+      .overlay .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+      .toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;background:#2b2118;color:#ffe9b0;
+        font-weight:900;border-radius:99px;padding:6px 18px;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap;}
+      /* ---------- ルール ---------- */
+      .rules{margin-top:18px;}
+      .rules h2{margin:0 0 8px;font-size:1.3rem;}
+      .rules h3{margin:16px 0 6px;font-size:1.05rem;}
+      .rules p,.rules li{color:var(--ink-soft);}
+      .rules strong{color:var(--ink);}
+      .rules ul{margin:6px 0;padding-left:1.3em;}
+      .setup-table{width:100%;border-collapse:collapse;font-size:.92rem;margin:8px 0;}
+      .setup-table th,.setup-table td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;}
+      .setup-table th{background:rgba(127,96,40,.1);font-weight:900;white-space:nowrap;}
+      .army-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;}
+      @media (max-width:900px){
+        .layout{grid-template-columns:1fr;}
+        .side{order:2;}
+      }
+      @media (max-width:680px){
+        .table{grid-template-columns:1fr 1fr;grid-template-areas:"n n" "b b" "w e" "s s";}
+        .panel{min-height:0;}
+        .board{border-width:6px;}
+        .wrap{padding:14px 10px 40px;}
+      }
+      @media (prefers-reduced-motion: reduce){
+        .cell.check{animation:none;}
+        .cell.hl0{animation:none;}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="hero">
+        <h1>4面将棋</h1>
+        <p class="lead">将棋盤の四辺に4人の棋士が座る、四人対戦の将棋。初期配置は固定ではなく<strong>ドラフト</strong>で決める。通常の将棋1セット（40枚）をプールにし、順番に1枚ずつ取って自陣の好きな場所に置いていく。そして<strong>最初に取った駒がその軍の王</strong>になる——歩を取れば歩が、飛車を取れば飛車が王だ。ただし王になっても、ふるまいは字面のまま変わらない。</p>
+      </header>
+
+      <section class="card setup" aria-label="対局設定">
+        <h2>対局設定</h2>
+        <div class="seat-grid" id="seat-grid"></div>
+        <div class="row">
+          <button type="button" id="preset-solo">ソロで遊ぶ（南＝あなた）</button>
+          <button type="button" id="preset-human">全員人間（対面）</button>
+          <button type="button" id="preset-cpu">CPU同士の観戦</button>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="btn-start">対局開始</button>
+          <button type="button" id="btn-tosetup" disabled>設定に戻る</button>
+        </div>
+        <p class="note">「対局開始」を押すと、まずドラフト（全40手）で各軍10枚ずつ配置し、終わると対局が始まります。対局の手番は南 → 西 → 北 → 東の順（時計回り）。CPUはその場で考える簡易思考です。</p>
+      </section>
+
+      <section class="card draftbar" id="draftbar" hidden aria-label="ドラフト">
+        <div class="db-head"><h2>ドラフト</h2><span class="db-prog" id="db-prog"></span></div>
+        <div class="pool" id="pool"></div>
+        <div class="db-armies" id="db-armies"></div>
+        <p class="note">プールから駒を1枚選ぶと、自陣の置けるマスが光ります。一番手前の列は左右の端1マスずつを除いた7マス、2列目からは7・5・3とピラミッド状に減っていき、最後は真ん中の1マス（合計23マス）。<strong>盤の角（四隅）にはどの軍も置けません</strong>。<strong>各軍が最初に置いた駒が王</strong>になります。王になっても動きは字面のままです。</p>
+      </section>
+
+      <main class="layout">
+        <div class="table">
+          <div class="panel area-n" id="panel-2"></div>
+          <div class="panel area-w" id="panel-3"></div>
+          <div class="board-wrap">
+            <div class="board" id="board" role="grid" aria-label="将棋盤"></div>
+            <div class="promo" id="promo" hidden>
+              <p>成りますか？</p>
+              <div class="row">
+                <button type="button" class="primary" id="promo-yes">成る</button>
+                <button type="button" id="promo-no">成らない</button>
+              </div>
+            </div>
+            <div class="overlay" id="overlay" hidden>
+              <div class="win" id="overlay-text"></div>
+              <div class="row">
+                <button type="button" class="primary" id="btn-again">もう一局</button>
+                <button type="button" id="btn-overlay-setup">設定に戻る</button>
+              </div>
+            </div>
+            <div class="toast" id="toast" hidden></div>
+          </div>
+          <div class="panel area-e" id="panel-1"></div>
+          <div class="panel area-s" id="panel-0"></div>
+        </div>
+
+        <aside class="card side" aria-label="対局情報">
+          <div class="status" id="status"></div>
+          <div class="mv-legend" id="mv-legend" hidden>
+            <span><span class="lg-hl lg0"></span> 直前の手</span>
+            <span><span class="lg-hl lg1"></span> 2手前</span>
+            <span><span class="lg-hl lg2"></span> 3手前</span>
+            <span class="lg-note">手番の軍が最後に打ってから、他の軍が打った手が盤上で光ります（札の色＝打った軍）。</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-undo" disabled>待った</button>
+            <button type="button" id="btn-resign" disabled>投了</button>
+            <button type="button" id="btn-rotate" aria-pressed="false">手番側を下に回転：OFF</button>
+          </div>
+          <h3>棋譜</h3>
+          <ol class="kifu" id="kifu"><li class="empty">まだ指されていません</li></ol>
+        </aside>
+      </main>
+
+      <section class="card rules" aria-label="ルール">
+        <h2>ルールとドラフト</h2>
+        <h3>ドラフト——初期配置は自分で作る</h3>
+        <p>通常の将棋の全40枚が共通のプールになる。各軍は順番にプールから1枚ずつ選び、その場で自陣の好きなマスに置く。全40枚が置き終わるまで繰り返し、各軍10枚ずつの布陣が完成したら対局開始。ドラフトの順番は南 → 西 → 北 → 東、次のラウンドは逆順（東 → 北 → 西 → 南）というスネーク式で回る。</p>
+        <table class="setup-table">
+          <thead><tr><th>項目</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>プール（40枚）</td><td>歩×18・香×4・桂×4・銀×4・金×4・角×2・飛×2・玉×1・王×1（通常の将棋1セットそのまま）</td></tr>
+            <tr><td>自陣</td><td>自分の辺の<strong>一番手前の列は、左右の端1マスずつを除いた7マス</strong>。2列目からは<strong>7マス・5マス・3マスとピラミッド状に減っていき、最後は真ん中の1マス</strong>（合計23マス）。一番手前の両端である<strong>盤の角（四隅）には、どの軍も置けない</strong>。奥のマスは他の軍の陣地と重なるので、先に置いた方が占有する（真ん中の1マスは4軍共通）</td></tr>
+            <tr><td>王</td><td><strong>各軍が最初に置いた駒が王になる</strong>。玉将・王将でなくても、歩でも飛車でも王になりうる</td></tr>
+          </tbody>
+        </table>
+        <h3>王のふるまい——字面のまま</h3>
+        <ul>
+          <li>王になった駒も、<strong>動きはその駒の字面通り</strong>。歩の王は前に1マスしか進めないし、飛車の王は飛車のまま縦横に走る。金色に光り、「王」の印が付くだけ。</li>
+          <li>王は王手・詰みの対象になる。王が取られることはなく、自分の手番で王手がかかっていてどう指しても回避できない（詰み）と、その軍は脱落する。</li>
+          <li>成りも通常通り。王になった歩や香も敵陣に入れば成れる（成っても王のまま）。玉将・王将はもともと成れない。</li>
+          <li>王の守りも攻撃も、布陣はドラフト次第。どの駒を王にするか、どこに置くかが最初の勝負どころ。</li>
+        </ul>
+        <h3>進め方</h3>
+        <ul>
+          <li>手番は<strong>南 → 西 → 北 → 東</strong>の順に時計回りで回る。</li>
+          <li>手番が回ってきた軍から見て、<strong>その軍が最後に打ってから他の軍が打った手が盤上で光る</strong>。直前の手が一番強く光って脈打ち、2手前・3手前とだんだん弱くなる。光るマスの札（色＝打った軍）で、誰の・いつの手かも分かる。</li>
+          <li>駒の動きは通常の将棋と同じで、各軍にとって自分の正面（盤の中心の向こう側）が「前」。成りは、自陣から見て<strong>敵陣の3段目</strong>（自分の前方の3段）に入るとき・出るとき・その中で動くときにできる。行き場のなくなる駒は自動で成る。</li>
+          <li>取った駒は<strong>持ち駒</strong>になる。自分の手番に、自分のパネルの持ち駒をタップすると置けるマスが緑に光るので、そのマスをタップすれば打てる。向きは自軍の向きになる。二歩は禁止（打ち歩詰めは本ルールでは可）。</li>
+          <li>詰み、または投了で<strong>脱落</strong>。脱落した軍の駒は、盤上の駒も持ち駒もすべて盤から取り除かれる。</li>
+          <li>最後まで残った1軍の勝ち。</li>
+        </ul>
+      </section>
+    </div>
+<script>
+'use strict';
+/* ================= 定数 ================= */
+var OWN=[
+  {name:'南',f:[0,-1],r:[1,0],ang:0,color:'#c2401f'},
+  {name:'東',f:[-1,0],r:[0,-1],ang:-90,color:'#1f5fa6'},
+  {name:'北',f:[0,1],r:[-1,0],ang:180,color:'#97710f'},
+  {name:'西',f:[1,0],r:[0,1],ang:90,color:'#2e7d4f'}
+];
+var ORDER=[0,3,2,1]; /* 南→西→北→東 */
+var KANJI={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};
+var PKANJI={P:'と',L:'杏',N:'圭',S:'全',B:'馬',R:'竜'};
+var VAL={P:1,L:3,N:4,S:5,G:6,B:9,R:11,K:100};
+var DVAL={P:1,L:3,N:4,S:5,G:6,B:9,R:11,K:8}; /* ドラフト評価用 */
+var PROMOTABLE=['P','L','N','S','B','R'];
+var STEP={
+  P:[[1,0]],
+  N:[[2,1],[2,-1]],
+  S:[[1,0],[1,1],[1,-1],[-1,1],[-1,-1]],
+  G:[[1,0],[1,1],[1,-1],[0,1],[0,-1],[-1,0]],
+  K:[[1,0],[1,1],[1,-1],[0,1],[0,-1],[-1,0],[-1,1],[-1,-1]]
+};
+var SLIDE={
+  L:[[1,0]],
+  B:[[1,1],[1,-1],[-1,1],[-1,-1]],
+  R:[[1,0],[-1,0],[0,1],[0,-1]]
+};
+var NUMKANJI=['一','二','三','四','五','六','七','八','九'];
+var HANDORDER=['R','B','G','S','N','L','P'];
+/* ドラフトのプール（通常の将棋1セット＝40枚） */
+var POOLDEF=[
+  {key:'Kg',t:'K',kc:'玉',label:'玉将',count:1},
+  {key:'Ko',t:'K',kc:'王',label:'王将',count:1},
+  {key:'R',t:'R',label:'飛車',count:2},
+  {key:'B',t:'B',label:'角行',count:2},
+  {key:'G',t:'G',label:'金将',count:4},
+  {key:'S',t:'S',label:'銀将',count:4},
+  {key:'N',t:'N',label:'桂馬',count:4},
+  {key:'L',t:'L',label:'香車',count:4},
+  {key:'P',t:'P',label:'歩兵',count:18}
+];
+function poolDef(key){
+  for(var i=0;i<POOLDEF.length;i++)if(POOLDEF[i].key===key)return POOLDEF[i];
+  return null;
+}
+function poolChar(def){return def.t==='K'?def.kc:KANJI[def.t];}
+
+/* ================= 駒の動き ================= */
+function moveDef(pc){
+  if(pc.p){
+    if(pc.t==='B')return{step:[[1,0],[-1,0],[0,1],[0,-1]],slide:SLIDE.B};
+    if(pc.t==='R')return{step:[[1,1],[1,-1],[-1,1],[-1,-1]],slide:SLIDE.R};
+    return{step:STEP.G,slide:[]};
+  }
+  return{step:STEP[pc.t]||[],slide:SLIDE[pc.t]||[]};
+}
+function rel(owner,df,dr){
+  var F=OWN[owner].f,R=OWN[owner].r;
+  return[F[0]*df+R[0]*dr,F[1]*df+R[1]*dr];
+}
+function inB(x,y){return x>=0&&x<9&&y>=0&&y<9;}
+function pseudo(board,x,y){
+  var pc=board[y][x];if(!pc)return[];
+  var def=moveDef(pc),out=[],i,d,nx,ny,t;
+  for(i=0;i<def.step.length;i++){
+    d=rel(pc.o,def.step[i][0],def.step[i][1]);
+    nx=x+d[0];ny=y+d[1];
+    if(inB(nx,ny)){t=board[ny][nx];if(!t||t.o!==pc.o)out.push([nx,ny]);}
+  }
+  for(i=0;i<def.slide.length;i++){
+    d=rel(pc.o,def.slide[i][0],def.slide[i][1]);
+    nx=x;ny=y;
+    while(true){
+      nx+=d[0];ny+=d[1];
+      if(!inB(nx,ny))break;
+      t=board[ny][nx];
+      if(!t){out.push([nx,ny]);}
+      else{if(t.o!==pc.o)out.push([nx,ny]);break;}
+    }
+  }
+  return out;
+}
+/* 王は「最初に置いた駒」＝kフラグを持つ駒。種類は問わない */
+function kingPiece(board,o){
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+    var p=board[y][x];
+    if(p&&p.k&&p.o===o)return p;
+  }
+  return null;
+}
+function findKing(board,o){
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+    var p=board[y][x];
+    if(p&&p.k&&p.o===o)return[x,y];
+  }
+  return null;
+}
+function isAttacked(board,tx,ty,by){
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+    var p=board[y][x];
+    if(p&&p.o===by){
+      var ms=pseudo(board,x,y);
+      for(var i=0;i<ms.length;i++)if(ms[i][0]===tx&&ms[i][1]===ty)return true;
+    }
+  }
+  return false;
+}
+function inCheck(board,o,alive){
+  var k=findKing(board,o);if(!k)return false;
+  for(var e=0;e<4;e++){
+    if(e!==o&&alive[e]&&isAttacked(board,k[0],k[1],e))return true;
+  }
+  return false;
+}
+/* 自陣後列からの前進距離（0〜8）。敵陣＝6以上 */
+function depth(o,x,y){
+  var F=OWN[o].f;
+  return F[0]!==0?(F[0]>0?x:8-x):(F[1]>0?y:8-y);
+}
+/* 自陣：深さ0〜4。一番手前（深さ0）は左右の端1マスずつを除く7マス。
+   2列目（深さ1）からは7・5・3とピラミッド状に減り、最後（深さ4）は真ん中の1マス。合計23マス。
+   一番手前の両端＝盤の角（四隅）は、どの軍も置けない */
+function inHome(o,x,y){
+  var d=depth(o,x,y);
+  if(d>4)return false;
+  var perp=OWN[o].f[0]!==0?y:x;
+  if(d===0)return perp>=1&&perp<=7;
+  return perp>=d&&perp<=8-d;
+}
+function homeCells(o){
+  var cells=[];
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++)if(inHome(o,x,y))cells.push([x,y]);
+  return cells;
+}
+function simulate(board,mv){
+  var b=board.map(function(row){return row.map(function(c){return c?{t:c.t,o:c.o,p:c.p,k:!!c.k,kc:c.kc}:null;});});
+  if(mv.drop){b[mv.ty][mv.tx]={t:mv.drop,o:mv.o,p:false,k:false};}
+  else{
+    var pc=b[mv.fy][mv.fx];
+    b[mv.fy][mv.fx]=null;
+    if(mv.promote)pc.p=true;
+    b[mv.ty][mv.tx]=pc;
+  }
+  return b;
+}
+function legalMoves(st,o){
+  var board=st.board,out=[],x,y,pc,ms,i;
+  function zone(cx,cy){return depth(o,cx,cy)>=6;}
+  for(y=0;y<9;y++)for(x=0;x<9;x++){
+    pc=board[y][x];
+    if(!pc||pc.o!==o)continue;
+    ms=pseudo(board,x,y);
+    for(i=0;i<ms.length;i++){
+      var tx=ms[i][0],ty=ms[i][1];
+      var tgt=board[ty][tx];
+      if(tgt&&tgt.k)continue; /* 王は取れない（王手で追い詰める） */
+      var canP=!pc.p&&PROMOTABLE.indexOf(pc.t)>=0&&(zone(x,y)||zone(tx,ty));
+      var d=depth(o,tx,ty);
+      var mustP=canP&&(((pc.t==='P'||pc.t==='L')&&d===8)||(pc.t==='N'&&d>=7));
+      var variants;
+      if(mustP)variants=[true];
+      else if(canP)variants=[false,true];
+      else variants=[false];
+      for(var v=0;v<variants.length;v++){
+        var mv={o:o,fx:x,fy:y,tx:tx,ty:ty,promote:variants[v]};
+        if(!inCheck(simulate(board,mv),o,st.alive))out.push(mv);
+      }
+    }
+  }
+  /* 打ち駒 */
+  var hand=st.hands[o];
+  for(var hi=0;hi<HANDORDER.length;hi++){
+    var t=HANDORDER[hi];
+    if(!hand[t])continue;
+    for(y=0;y<9;y++)for(x=0;x<9;x++){
+      if(board[y][x])continue;
+      var dd=depth(o,x,y);
+      if((t==='P'||t==='L')&&dd===8)continue;
+      if(t==='N'&&dd>=7)continue;
+      if(t==='P'){
+        var dup=false,horiz=OWN[o].f[0]!==0;
+        for(var j=0;j<9;j++){
+          var cx=horiz?j:x, cy=horiz?y:j;
+          var q=board[cy][cx];
+          if(q&&q.o===o&&q.t==='P'&&!q.p){dup=true;break;}
+        }
+        if(dup)continue;
+      }
+      var dmv={o:o,drop:t,tx:x,ty:y,promote:false};
+      if(!inCheck(simulate(board,dmv),o,st.alive))out.push(dmv);
+    }
+  }
+  return out;
+}
+function nameOf(pc){
+  if(pc.p)return PKANJI[pc.t];
+  if(pc.t==='K')return pc.kc||'玉';
+  return KANJI[pc.t];
+}
+function kingLabel(o){
+  var kp=kingPiece(S.board,o);
+  if(!kp)return 'ドラフトで決定';
+  if(kp.t==='K')return (kp.kc||'玉')+'将';
+  return nameOf(kp)+'（王）';
+}
+
+/* ================= 初期状態・ドラフト ================= */
+function draftSeqBuild(){
+  var seq=[];
+  for(var r=0;r<10;r++){
+    var ord=r%2?[ORDER[3],ORDER[2],ORDER[1],ORDER[0]]:ORDER;
+    for(var i=0;i<4;i++)seq.push(ord[i]);
+  }
+  return seq;
+}
+function initialState(){
+  var board=[];
+  for(var y=0;y<9;y++){board.push([null,null,null,null,null,null,null,null,null]);}
+  var pool={};
+  for(var i=0;i<POOLDEF.length;i++)pool[POOLDEF[i].key]=POOLDEF[i].count;
+  return{board:board,hands:[{},{},{},{}],alive:[true,true,true,true],
+    turnPos:0,current:0,moveNo:0,log:[],hist:[],finished:false,winner:null,started:false,
+    phase:'setup',pool:pool,draftSeq:draftSeqBuild(),draftIdx:0,draftPending:null};
+}
+function drafter(){return S.draftSeq[S.draftIdx];}
+function placedCount(o){
+  var n=0;
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+    var p=S.board[y][x];
+    if(p&&p.o===o)n++;
+  }
+  return n;
+}
+function placeDraft(key,x,y){
+  var o=drafter(),def=poolDef(key);
+  if(!def||!S.pool[key])return;
+  S.pool[key]--;
+  var pc={t:def.t,o:o,p:false,k:!kingPiece(S.board,o)};
+  if(def.kc)pc.kc=def.kc;
+  S.board[y][x]=pc;
+  if(pc.k){
+    showToast(OWN[o].name+'軍の王は「'+nameOf(pc)+'」！');
+    S.log.push('― '+OWN[o].name+'軍の王は '+nameOf(pc)+' ―');
+  }
+  playClick();
+  S.draftPending=null;
+  S.draftIdx++;
+  if(S.draftIdx>=40){startPlay();return;}
+  S.current=drafter();
+  render();
+  maybeDraftCpu();
+}
+function startPlay(){
+  S.phase='play';
+  S.turnPos=0;S.current=ORDER[0];S.moveNo=0;
+  S.log.push('― ドラフト完了。対局開始 ―');
+  histStack=[];lastMove=null;selected=null;selMoves=[];pendingPromo=null;
+  render();
+  if(legalMoves(S,S.current).length===0){
+    snapshot();
+    eliminate(S.current,'詰み');
+    if(finishIfOneLeft()){render();return;}
+    advance();
+    return;
+  }
+  maybeCpu();
+}
+/* CPUのドラフト：駒選び */
+function cpuDraftPick(o){
+  var first=!kingPiece(S.board,o);
+  var best=null,bs=-Infinity;
+  for(var i=0;i<POOLDEF.length;i++){
+    var def=POOLDEF[i];
+    if(!S.pool[def.key])continue;
+    var s=DVAL[def.t]*10+Math.random()*8;
+    if(first){
+      if(def.t==='G')s+=30;
+      else if(def.t==='K')s+=24;
+      else if(def.t==='S')s+=22;
+      else if(def.t==='R'||def.t==='B')s+=14;
+      else if(def.t==='P')s-=80;
+      else s-=20;
+    }
+    if(s>bs){bs=s;best=def.key;}
+  }
+  return best;
+}
+/* CPUのドラフト：配置場所 */
+function cpuDraftPlace(o,key){
+  var def=poolDef(key);
+  var first=!kingPiece(S.board,o);
+  var tgtD;
+  if(first)tgtD=3;
+  else if(def.t==='P'||def.t==='L')tgtD=0;
+  else if(def.t==='N'||def.t==='B'||def.t==='R')tgtD=1;
+  else tgtD=2;
+  var cells=homeCells(o),best=null,bs=-Infinity;
+  for(var i=0;i<cells.length;i++){
+    var x=cells[i][0],y=cells[i][1];
+    if(S.board[y][x])continue;
+    var d=depth(o,x,y);
+    var perp=OWN[o].f[0]!==0?y:x;
+    var s=-Math.abs(d-tgtD)*4-Math.abs(perp-4)*0.8+Math.random()*2;
+    if(first)s-=Math.abs(perp-4)*1.2;
+    if(def.t==='L')s-=Math.abs(Math.abs(perp-4)-4)*0.5;
+    if(s>bs){bs=s;best=cells[i];}
+  }
+  return best;
+}
+function maybeDraftCpu(){
+  clearTimeout(draftTimer);
+  if(S.phase!=='draft')return;
+  if(seats[drafter()]==='human')return;
+  draftTimer=setTimeout(function(){
+    if(S.phase!=='draft')return;
+    var o=drafter();
+    var key=cpuDraftPick(o);
+    if(!key)return;
+    var cell=cpuDraftPlace(o,key);
+    if(cell)placeDraft(key,cell[0],cell[1]);
+  },450);
+}
+function onPool(key){
+  if(S.phase!=='draft')return;
+  var o=drafter();
+  if(seats[o]!=='human')return;
+  if(!S.pool[key])return;
+  S.draftPending=(S.draftPending===key)?null:key;
+  render();
+}
+function draftCell(x,y){
+  if(S.phase!=='draft')return;
+  var o=drafter();
+  if(seats[o]!=='human')return;
+  if(!S.draftPending)return;
+  if(!inHome(o,x,y)||S.board[y][x])return;
+  placeDraft(S.draftPending,x,y);
+}
+
+/* ================= 対局進行 ================= */
+var S=initialState();
+var seats=['human','cpu','cpu','cpu'];
+var selected=null, selMoves=[], pendingPromo=null;
+var histStack=[], lastMove=null, rotateView=false;
+var cpuTimer=null, toastTimer=null, draftTimer=null;
+
+function aliveCount(){var n=0;for(var i=0;i<4;i++)if(S.alive[i])n++;return n;}
+function snapshot(){
+  histStack.push(JSON.stringify({S:S,lastMove:lastMove}));
+  if(histStack.length>300)histStack.shift();
+}
+function eliminate(o,reason){
+  S.alive[o]=false;
+  for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+    var p=S.board[y][x];
+    if(p&&p.o===o)S.board[y][x]=null;
+  }
+  S.hands[o]={};
+  S.log.push('― '+OWN[o].name+'軍、'+reason+'で脱落 ―');
+  showToast(OWN[o].name+'軍、'+reason+'で脱落');
+  selected=null;selMoves=[];
+}
+function finishIfOneLeft(){
+  if(aliveCount()===1){
+    var w=S.alive.indexOf(true);
+    S.finished=true;S.winner=w;
+    S.log.push('― '+OWN[w].name+'軍の勝利 ―');
+    return true;
+  }
+  return false;
+}
+function advance(){
+  if(S.finished){render();return;}
+  var guard=0;
+  while(guard++<10){
+    if(aliveCount()<=1)break;
+    S.turnPos=(S.turnPos+1)%4;
+    var o=ORDER[S.turnPos];
+    if(!S.alive[o])continue;
+    S.current=o;
+    if(legalMoves(S,o).length===0){
+      eliminate(o,'詰み');
+      continue;
+    }
+    break;
+  }
+  finishIfOneLeft();
+  render();
+  maybeCpu();
+}
+function doMove(mv){
+  snapshot();
+  var o=S.current, pcName;
+  if(mv.drop){
+    S.hands[o][mv.drop]--;
+    S.board[mv.ty][mv.tx]={t:mv.drop,o:o,p:false,k:false};
+    pcName=KANJI[mv.drop]+'打';
+    lastMove={tx:mv.tx,ty:mv.ty};
+    S.hist.push({o:o,tx:mv.tx,ty:mv.ty,drop:true});
+  }else{
+    var moving=S.board[mv.fy][mv.fx];
+    pcName=nameOf(moving)+(mv.promote?'成':'')+(moving.k?'（王）':'');
+    var tgt=S.board[mv.ty][mv.tx];
+    if(tgt)S.hands[o][tgt.t]=(S.hands[o][tgt.t]||0)+1;
+    var pc=S.board[mv.fy][mv.fx];
+    S.board[mv.fy][mv.fx]=null;
+    if(mv.promote)pc.p=true;
+    S.board[mv.ty][mv.tx]=pc;
+    lastMove={fx:mv.fx,fy:mv.fy,tx:mv.tx,ty:mv.ty};
+    S.hist.push({o:o,fx:mv.fx,fy:mv.fy,tx:mv.tx,ty:mv.ty});
+  }
+  S.moveNo++;
+  S.log.push(S.moveNo+'. '+OWN[o].name+' '+pcName+' '+(9-mv.tx)+NUMKANJI[mv.ty]);
+  playClick();
+  selected=null;selMoves=[];pendingPromo=null;
+  advance();
+}
+function resign(){
+  if(S.phase!=='play'||S.finished||seats[S.current]!=='human')return;
+  snapshot();
+  eliminate(S.current,'投了');
+  if(finishIfOneLeft()){render();return;}
+  advance();
+}
+function undo(){
+  if(S.phase!=='play')return;
+  if(!histStack.length)return;
+  var tries=0;
+  while(histStack.length&&tries<16){
+    var data=JSON.parse(histStack.pop());
+    S=data.S;lastMove=data.lastMove;
+    tries++;
+    if(!S.started||S.finished||seats[S.current]==='human')break;
+  }
+  selected=null;selMoves=[];pendingPromo=null;
+  render();
+  maybeCpu();
+}
+
+/* ================= CPU ================= */
+function cpuChoose(o){
+  var ms=legalMoves(S,o);
+  if(!ms.length)return null;
+  var best=null,bs=-Infinity;
+  for(var i=0;i<ms.length;i++){
+    var m=ms[i],s=Math.random()*3;
+    if(m.drop){s+=0.5;}
+    else{
+      var tgt=S.board[m.ty][m.tx];
+      if(tgt)s+=VAL[tgt.t]*(tgt.p?1.4:1)*10;
+      var pc=S.board[m.fy][m.fx];
+      if(pc&&pc.k)s-=1;
+    }
+    if(m.promote)s+=5;
+    var sim=simulate(S.board,m);
+    for(var e=0;e<4;e++){
+      if(e!==o&&S.alive[e]&&inCheck(sim,e,S.alive)){s+=4;break;}
+    }
+    if(s>bs){bs=s;best=m;}
+  }
+  return best;
+}
+function maybeCpu(){
+  clearTimeout(cpuTimer);
+  if(S.phase!=='play'||S.finished)return;
+  if(seats[S.current]!=='cpu')return;
+  cpuTimer=setTimeout(function(){
+    if(S.finished||S.phase!=='play')return;
+    var mv=cpuChoose(S.current);
+    if(mv)doMove(mv);
+  },650);
+}
+
+/* ================= 入力 ================= */
+function humanTurn(){
+  return S.phase==='play'&&!S.finished&&seats[S.current]==='human'&&!pendingPromo;
+}
+function onCell(x,y){
+  if(S.phase==='draft'){draftCell(x,y);return;}
+  if(!humanTurn())return;
+  var o=S.current;
+  if(selected){
+    var cand=[];
+    for(var i=0;i<selMoves.length;i++)if(selMoves[i].tx===x&&selMoves[i].ty===y)cand.push(selMoves[i]);
+    if(cand.length===1){doMove(cand[0]);return;}
+    if(cand.length>1){pendingPromo=cand;render();return;}
+  }
+  var pc=S.board[y][x];
+  if(pc&&pc.o===o){
+    selected={kind:'board',x:x,y:y};
+    selMoves=legalMoves(S,o).filter(function(m){return m.fx===x&&m.fy===y;});
+  }else{
+    selected=null;selMoves=[];
+  }
+  render();
+}
+function onHand(o,t){
+  if(!humanTurn())return;
+  if(o!==S.current)return;
+  if(selected&&selected.kind==='hand'&&selected.t===t){
+    selected=null;selMoves=[];
+  }else{
+    selected={kind:'hand',t:t};
+    selMoves=legalMoves(S,o).filter(function(m){return m.drop===t;});
+  }
+  render();
+}
+function choosePromo(prom){
+  if(!pendingPromo)return;
+  var mv=null;
+  for(var i=0;i<pendingPromo.length;i++)if(pendingPromo[i].promote===prom)mv=pendingPromo[i];
+  pendingPromo=null;
+  if(mv)doMove(mv);else render();
+}
+
+/* ================= 描画 ================= */
+var boardEl=document.getElementById('board');
+var statusEl=document.getElementById('status');
+var kifuEl=document.getElementById('kifu');
+var promoEl=document.getElementById('promo');
+var overlayEl=document.getElementById('overlay');
+var overlayText=document.getElementById('overlay-text');
+var toastEl=document.getElementById('toast');
+var draftbarEl=document.getElementById('draftbar');
+var poolEl=document.getElementById('pool');
+var dbProgEl=document.getElementById('db-prog');
+var dbArmiesEl=document.getElementById('db-armies');
+var VIEWANG={0:0,1:90,2:180,3:270};
+
+/* 手番の軍が最後に打ってから、他の軍が打った手を集める（新しい順）。
+   戻り値： "x,y" → {rank:0=直前, o:打った軍, dest:着地マスか} */
+function recentHighlights(){
+  var map={};
+  if(S.phase!=='play'||!S.hist)return map;
+  var cur=S.current,collected=[];
+  for(var i=S.hist.length-1;i>=0;i--){
+    if(S.hist[i].o===cur)break;
+    collected.push(S.hist[i]);
+    if(collected.length>=6)break;
+  }
+  for(var r=0;r<collected.length;r++){
+    var mv=collected[r];
+    var dk=mv.tx+','+mv.ty;
+    if(!map[dk])map[dk]={rank:r,o:mv.o,dest:true};
+    if(mv.fx!==null&&mv.fx!==undefined){
+      var fk=mv.fx+','+mv.fy;
+      if(!map[fk])map[fk]={rank:r,o:mv.o,dest:false};
+    }
+  }
+  return map;
+}
+function toBoard(dx,dy,rot){
+  if(rot===1)return[dy,8-dx];
+  if(rot===2)return[8-dx,8-dy];
+  if(rot===3)return[8-dy,dx];
+  return[dx,dy];
+}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+function render(){
+  var rot=rotateView?S.current:0;
+  var viewAng=VIEWANG[rot];
+  /* 陣地ハイライト */
+  var zoneMap={};
+  if(S.phase==='setup'){
+    for(var zo=0;zo<4;zo++){
+      var zc=homeCells(zo);
+      for(var zi=0;zi<zc.length;zi++)zoneMap[zc[zi][0]+','+zc[zi][1]]=OWN[zo].color;
+    }
+  }else if(S.phase==='draft'){
+    var dro=drafter(),dc=homeCells(dro);
+    for(var di=0;di<dc.length;di++)zoneMap[dc[di][0]+','+dc[di][1]]=OWN[dro].color;
+  }
+  var placing=S.phase==='draft'&&S.draftPending&&seats[drafter()]==='human';
+  /* 盤面 */
+  var targets={};
+  for(var i=0;i<selMoves.length;i++){
+    var m=selMoves[i];
+    targets[m.tx+','+m.ty]=m.drop?'drop':(S.board[m.ty][m.tx]?'cap':'dot');
+  }
+  var checkSq=null;
+  if(S.phase==='play'&&!S.finished&&inCheck(S.board,S.current,S.alive)){
+    checkSq=findKing(S.board,S.current);
+  }
+  var hlMap=recentHighlights();
+  var html='';
+  for(var dy=0;dy<9;dy++)for(var dx=0;dx<9;dx++){
+    var b=toBoard(dx,dy,rot),bx=b[0],by=b[1];
+    var cls='cell';
+    if(((bx===2||bx===6)&&(by===2||by===6))||(bx===4&&by===4))cls+=' star';
+    if(selected&&selected.kind==='board'&&selected.x===bx&&selected.y===by)cls+=' sel';
+    if((S.phase==='setup'||S.phase==='draft')&&((bx===0||bx===8)&&(by===0||by===8)))cls+=' blocked';
+    var hl=hlMap[bx+','+by];
+    if(hl)cls+=hl.dest?(' hl'+Math.min(hl.rank,2)):' hlf';
+    if(checkSq&&checkSq[0]===bx&&checkSq[1]===by)cls+=' check';
+    var tk=targets[bx+','+by];
+    if(tk)cls+=' target'+(tk==='cap'?' cap':tk==='drop'?' drop':'');
+    var zcol=zoneMap[bx+','+by];
+    if(placing&&zcol&&!S.board[by][bx])cls+=' zonepick';
+    var style=zcol?' style="box-shadow:inset 0 0 0 2px '+zcol+'99"':'';
+    html+='<div class="'+cls+'" data-x="'+bx+'" data-y="'+by+'" role="gridcell"'+style+'>';
+    var pc=S.board[by][bx];
+    if(pc){
+      var ang=OWN[pc.o].ang+viewAng;
+      var pcls='piece'+(pc.p?' prom':'')+(pc.k?' kingp':'');
+      html+='<div class="'+pcls+'" style="transform:rotate('+ang+'deg)">';
+      if(pc.k&&pc.t!=='K')html+='<span class="kbadge">王</span>';
+      html+='<span class="k">'+esc(nameOf(pc))+'</span>';
+      html+='<span class="pmark" style="background:'+OWN[pc.o].color+'"></span>';
+      html+='</div>';
+    }
+    if(hl&&hl.dest){
+      var tagTxt=hl.rank===0?'直前':(hl.rank+1)+'手前';
+      html+='<span class="mvtag" style="background:'+OWN[hl.o].color+'">'+tagTxt+'</span>';
+    }
+    html+='</div>';
+  }
+  boardEl.innerHTML=html;
+  /* パネル */
+  for(var o=0;o<4;o++)renderPanel(o);
+  /* ドラフトバー */
+  renderDraftBar();
+  /* ステータス */
+  if(S.phase==='setup'){
+    statusEl.innerHTML='ドラフトで布陣を決めます<span class="sub">設定を選んで「対局開始」を押してください</span>';
+  }else if(S.phase==='draft'){
+    var dfo=drafter(),firstD=!kingPiece(S.board,dfo);
+    var sub;
+    if(seats[dfo]==='cpu')sub='CPUが選んでいます…';
+    else if(S.draftPending){
+      var pd=poolDef(S.draftPending);
+      sub='「'+pd.label+'」を自陣の光るマスに置いてください'+(firstD?'——この駒が王になります':'');
+    }else{
+      sub='プールから駒を1枚選んでください'+(firstD?'——最初に選んだ駒が王になります':'');
+    }
+    statusEl.innerHTML='ドラフト：'+OWN[dfo].name+'軍の番<span class="sub">'+sub+'</span>';
+  }else if(S.finished){
+    statusEl.innerHTML=OWN[S.winner].name+'軍の勝利！';
+  }else{
+    var chk=inCheck(S.board,S.current,S.alive);
+    var psub;
+    if(selected&&selected.kind==='hand')psub='「'+KANJI[selected.t]+'」を置くマス（緑の印）をタップしてください';
+    else psub=(seats[S.current]==='cpu'?'CPUが考え中…':'駒を選んでください。持ち駒はパネルの駒をタップすると打てます');
+    statusEl.innerHTML=OWN[S.current].name+'軍の手番'+(chk?'（王手！）':'')+
+      '<span class="sub">'+S.moveNo+'手目 ／ '+psub+'</span>';
+  }
+  /* 棋譜 */
+  if(S.log.length){
+    var kh='';
+    for(var li=S.log.length-1;li>=0;li--)kh+='<li>'+esc(S.log[li])+'</li>';
+    kifuEl.innerHTML=kh;
+  }else{
+    kifuEl.innerHTML='<li class="empty">まだ指されていません</li>';
+  }
+  /* ボタン類 */
+  document.getElementById('mv-legend').hidden=!(S.phase==='play'&&S.hist&&S.hist.length);
+  document.getElementById('btn-undo').disabled=!(S.phase==='play'&&histStack.length);
+  document.getElementById('btn-resign').disabled=!(S.phase==='play'&&!S.finished&&seats[S.current]==='human');
+  document.getElementById('btn-tosetup').disabled=!S.started;
+  promoEl.hidden=!pendingPromo;
+  if(S.finished){
+    overlayText.textContent=OWN[S.winner].name+'軍の勝利！';
+    overlayEl.hidden=false;
+  }else{
+    overlayEl.hidden=true;
+  }
+}
+function renderDraftBar(){
+  if(S.phase!=='draft'){draftbarEl.hidden=true;return;}
+  draftbarEl.hidden=false;
+  var o=drafter();
+  dbProgEl.textContent=(S.draftIdx+1)+'手目 / 40 ― '+OWN[o].name+'軍の選択';
+  var humanPick=seats[o]==='human';
+  var html='';
+  for(var i=0;i<POOLDEF.length;i++){
+    var def=POOLDEF[i],rem=S.pool[def.key];
+    var dis=!humanPick||rem<=0;
+    html+='<button type="button" class="poolchip'+(S.draftPending===def.key?' sel':'')+'" data-key="'+def.key+'"'+
+      (dis?' disabled':'')+' title="'+def.label+'">'+
+      '<span class="pk">'+poolChar(def)+'</span><span class="pc2">'+def.label+' ×'+rem+'</span></button>';
+  }
+  poolEl.innerHTML=html;
+  var ah='';
+  for(var a=0;a<4;a++){
+    ah+='<span><span class="a-dot" style="background:'+OWN[a].color+'"></span>'+OWN[a].name+'軍：王 '+
+      esc(kingLabel(a))+' ／ 配置 '+placedCount(a)+'/10</span>';
+  }
+  dbArmiesEl.innerHTML=ah;
+}
+function renderPanel(o){
+  var el=document.getElementById('panel-'+o);
+  var cls='panel area-'+['s','e','n','w'][o];
+  var isTurn=S.started&&!S.finished&&S.alive[o]&&
+    ((S.phase==='play'&&S.current===o)||(S.phase==='draft'&&drafter()===o));
+  if(isTurn)cls+=' turn';
+  if(!S.alive[o])cls+=' dead';
+  el.className=cls;
+  el.style.setProperty('--pc',OWN[o].color);
+  var badges='';
+  if(!S.alive[o])badges+='<span class="badge">脱落</span>';
+  else if(S.phase==='draft'&&drafter()===o)badges+='<span class="badge">ドラフト中</span>';
+  else if(S.phase==='play'&&S.current===o){
+    badges+='<span class="badge">手番</span>';
+    if(inCheck(S.board,o,S.alive))badges+='<span class="badge checkb">王手</span>';
+  }
+  badges+='<span class="badge seatb">'+(seats[o]==='human'?'人間':'CPU')+'</span>';
+  var handHtml='';
+  if(S.phase==='draft'||S.phase==='setup'){
+    var pcs=[];
+    for(var y=0;y<9;y++)for(var x=0;x<9;x++){
+      var p=S.board[y][x];
+      if(p&&p.o===o)pcs.push(p);
+    }
+    pcs.sort(function(a,b){return (b.k?1:0)-(a.k?1:0);});
+    if(!pcs.length)handHtml='<span class="none">まだ置いていません（0/10）</span>';
+    else{
+      for(var pi=0;pi<pcs.length;pi++){
+        handHtml+='<span class="chip static">'+esc(nameOf(pcs[pi]))+
+          (pcs[pi].k&&pcs[pi].t!=='K'?'<span class="cnt">（王）</span>':'')+'</span>';
+      }
+    }
+  }else{
+    var hand=S.hands[o],has=false;
+    for(var i=0;i<HANDORDER.length;i++){
+      var t=HANDORDER[i];
+      if(hand[t]>0){
+        has=true;
+        var sel=selected&&selected.kind==='hand'&&selected.t===t&&S.current===o;
+        var dis=!(S.phase==='play'&&!S.finished&&S.current===o&&seats[o]==='human');
+        handHtml+='<button type="button" class="chip'+(sel?' sel':'')+'" data-owner="'+o+'" data-type="'+t+'"'+(dis?' disabled':'')+'>'+
+          KANJI[t]+(hand[t]>1?'<span class="cnt">×'+hand[t]+'</span>':'')+'</button>';
+      }
+    }
+    if(!has)handHtml='<span class="none">持ち駒なし</span>';
+  }
+  el.innerHTML='<div class="p-head"><span class="dot" style="background:'+OWN[o].color+'"></span>'+
+    '<span class="pname">'+OWN[o].name+'軍</span><span class="king">王：'+esc(kingLabel(o))+'</span>'+badges+'</div>'+
+    '<div class="hand">'+handHtml+'</div>';
+}
+
+/* ================= 演出 ================= */
+var AC=null;
+function playClick(){
+  try{
+    if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume();
+    var t=AC.currentTime;
+    var osc=AC.createOscillator(),g=AC.createGain();
+    osc.type='triangle';
+    osc.frequency.setValueAtTime(1300,t);
+    osc.frequency.exponentialRampToValueAtTime(280,t+0.05);
+    g.gain.setValueAtTime(0.1,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.07);
+    osc.connect(g);g.connect(AC.destination);
+    osc.start(t);osc.stop(t+0.08);
+  }catch(e){}
+}
+function showToast(msg){
+  toastEl.textContent=msg;
+  toastEl.hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){toastEl.hidden=true;},2000);
+}
+
+/* ================= 設定UI ================= */
+var seatGrid=document.getElementById('seat-grid');
+(function buildSeats(){
+  var html='';
+  for(var o=0;o<4;o++){
+    html+='<div class="seat"><span class="dot" style="background:'+OWN[o].color+'"></span>'+
+      '<label for="seat-'+o+'">'+OWN[o].name+'軍</label>'+
+      '<select id="seat-'+o+'" data-owner="'+o+'">'+
+      '<option value="human"'+(seats[o]==='human'?' selected':'')+'>人間</option>'+
+      '<option value="cpu"'+(seats[o]==='cpu'?' selected':'')+'>CPU</option>'+
+      '</select></div>';
+  }
+  seatGrid.innerHTML=html;
+  var sels=seatGrid.querySelectorAll('select');
+  for(var i=0;i<sels.length;i++){
+    sels[i].addEventListener('change',function(){
+      seats[Number(this.getAttribute('data-owner'))]=this.value;
+      render();
+    });
+  }
+})();
+function setSeats(arr){
+  seats=arr.slice();
+  for(var o=0;o<4;o++)document.getElementById('seat-'+o).value=seats[o];
+  render();
+}
+function startGame(){
+  clearTimeout(cpuTimer);
+  clearTimeout(draftTimer);
+  S=initialState();
+  S.phase='draft';
+  S.started=true;
+  S.current=drafter();
+  S.log.push('― ドラフト開始 ―');
+  histStack=[];lastMove=null;selected=null;selMoves=[];pendingPromo=null;
+  var sels=seatGrid.querySelectorAll('select');
+  for(var i=0;i<sels.length;i++)sels[i].disabled=true;
+  render();
+  maybeDraftCpu();
+}
+function toSetup(){
+  clearTimeout(cpuTimer);
+  clearTimeout(draftTimer);
+  S=initialState();
+  histStack=[];lastMove=null;selected=null;selMoves=[];pendingPromo=null;
+  var sels=seatGrid.querySelectorAll('select');
+  for(var i=0;i<sels.length;i++)sels[i].disabled=false;
+  render();
+}
+document.getElementById('preset-solo').addEventListener('click',function(){setSeats(['human','cpu','cpu','cpu']);});
+document.getElementById('preset-human').addEventListener('click',function(){setSeats(['human','human','human','human']);});
+document.getElementById('preset-cpu').addEventListener('click',function(){setSeats(['cpu','cpu','cpu','cpu']);});
+document.getElementById('btn-start').addEventListener('click',startGame);
+document.getElementById('btn-tosetup').addEventListener('click',toSetup);
+document.getElementById('btn-overlay-setup').addEventListener('click',toSetup);
+document.getElementById('btn-again').addEventListener('click',startGame);
+document.getElementById('btn-undo').addEventListener('click',undo);
+document.getElementById('btn-resign').addEventListener('click',resign);
+var rotateBtn=document.getElementById('btn-rotate');
+rotateBtn.addEventListener('click',function(){
+  rotateView=!rotateView;
+  rotateBtn.setAttribute('aria-pressed',rotateView?'true':'false');
+  rotateBtn.textContent='手番側を下に回転：'+(rotateView?'ON':'OFF');
+  render();
+});
+document.getElementById('promo-yes').addEventListener('click',function(){choosePromo(true);});
+document.getElementById('promo-no').addEventListener('click',function(){choosePromo(false);});
+boardEl.addEventListener('click',function(ev){
+  var cell=ev.target.closest?ev.target.closest('.cell'):null;
+  if(!cell)return;
+  onCell(Number(cell.getAttribute('data-x')),Number(cell.getAttribute('data-y')));
+});
+/* 持ち駒チップとプールチップは文書全体で委譲（パネル再描画の影響を受けない） */
+document.addEventListener('click',function(ev){
+  if(!ev.target.closest)return;
+  var chip=ev.target.closest('.chip[data-owner]');
+  if(chip&&!chip.disabled){
+    onHand(Number(chip.getAttribute('data-owner')),chip.getAttribute('data-type'));
+    return;
+  }
+  var pchip=ev.target.closest('.poolchip[data-key]');
+  if(pchip&&!pchip.disabled){
+    onPool(pchip.getAttribute('data-key'));
+  }
+});
+render();
+</script>
+</body>
+</html>
